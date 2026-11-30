@@ -3,7 +3,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from contextlib import asynccontextmanager
 from app.config import settings
 from app.db.session import init_db, close_db
-from app.api.routes import market_data, predictions
+from app.api.routes import market_data, predictions, practice
 from app.api.websocket import socket_app, price_update_loop, indicator_update_loop, prediction_update_loop
 import structlog
 import asyncio
@@ -59,7 +59,7 @@ app.add_middleware(
 app.include_router(market_data.router, prefix=settings.api_prefix)
 app.include_router(predictions.router, prefix=settings.api_prefix)
 app.include_router(market_data.watchlist_router, prefix=settings.api_prefix)
-app.include_router(market_data.health_router, prefix="")
+app.include_router(practice.router, prefix=settings.api_prefix)
 
 app.mount("/ws", socket_app)
 

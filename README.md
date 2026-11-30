@@ -23,6 +23,16 @@ A professional stock prediction platform combining LSTM deep learning with techn
 - 👁️ **Watchlist** - Persistent localStorage watchlist
 - 🌙 **Dark/Light Theme** - System-aware with manual toggle
 
+## Practice Trading
+
+A separate **Practice Trading** tab (top of the page) for TA practice with no real
+money: a random symbol and a random point in its history are loaded, the future
+is hidden, and you choose **Long** or **Short**. Reveal bars one at a time (or
+all at once) and the panel shows your entry, the current price and your P&L %,
+ending with a Win/Loss/Flat verdict. No login required.
+
+---
+
 ## Quick Start
 
 ### Prerequisites
