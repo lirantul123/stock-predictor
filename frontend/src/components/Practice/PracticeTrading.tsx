@@ -46,8 +46,9 @@ export function PracticeTrading() {
   const [arming, setArming] = useState<'sl' | 'tp' | null>(null)
   const [finished, setFinished] = useState(false)
 
-  // Build chart once.
+  // Build chart once scenario is available.
   useEffect(() => {
+    if (!scenario) return
     if (!containerRef.current) return
     const chart = createChart(containerRef.current, {
       layout: { background: { type: ColorType.Solid, color: 'transparent' }, textColor: '#94a3b8' },
@@ -96,7 +97,7 @@ export function PracticeTrading() {
     })
 
     return () => { ro.disconnect(); chart.remove(); chartRef.current = null; seriesRef.current = null; volRef.current = null }
-  }, [])
+  }, [scenario])
 
   // Update chart data when scenario/revealed changes.
   useEffect(() => {
