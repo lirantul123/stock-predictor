@@ -34,7 +34,7 @@ export function TimeframeSelector({ className }: TimeframeSelectorProps) {
           className={cn(
             'min-h-8 shrink-0 rounded-md px-2 py-1.5 text-[11px] font-medium transition-all duration-200 sm:px-2.5 sm:py-1.5 sm:text-xs',
             selectedTimeframe === tf.value
-              ? 'bg-primary-600 text-white shadow-sm'
+              ? 'bg-white/10 text-white'
               : 'text-slate-400 hover:bg-slate-800 hover:text-slate-100',
           )}
         >

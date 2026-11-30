@@ -20,7 +20,6 @@ import { cn, formatTimestamp, formatVolume as formatVolumeLabel } from '../../ut
 import { userTimeZone } from '../../utils/market'
 import { useUIStore } from '../../stores'
 import type { ChartType } from './chartTypes'
-import { TrendlineToolbar } from './TrendlineToolbar'
 import { TrendlineOverlay } from './TrendlineOverlay'
 import { hitTestTrendline } from './trendlineProjection'
 import { createTrendline } from './trendlines'
@@ -79,7 +78,6 @@ export function Chart({
   const lastPriceLineRef = useRef<IPriceLine | null>(null)
   const [legend, setLegend] = useState<LegendData | null>(null)
   const [plotSize, setPlotSize] = useState({ width: 0, height: 0 })
-  const [internalDrawingMode, setInternalDrawingMode] = useState<DrawingMode>(drawingMode as DrawingMode)
 
   // Drawing state lives in refs so the chart is not torn down and rebuilt every
   // time a line is added — a rebuild would reset the user's pan and zoom.
@@ -87,14 +85,16 @@ export function Chart({
   const onTrendlinesChangeRef = useRef(onTrendlinesChange)
   trendlinesRef.current = trendlines
   onTrendlinesChangeRef.current = onTrendlinesChange
+  const onDrawingModeChangeRef = useRef(onDrawingModeChange)
+  onDrawingModeChangeRef.current = onDrawingModeChange
   const plotSizeRef = useRef(plotSize)
   plotSizeRef.current = plotSize
   const theme = useUIStore((s) => s.settings.theme)
   const isDark = theme === 'dark' || (theme === 'system' && window.matchMedia('(prefers-color-scheme: dark)').matches)
-  const chartBg = isDark ? '#0f172a' : '#f8fafc'
-  const chartText = isDark ? '#64748b' : '#475569'
-  const chartGrid = isDark ? '#1e293b' : '#e2e8f0'
-  const chartBorder = isDark ? '#334155' : '#cbd5e1'
+  const chartBg = isDark ? '#08090b' : '#f8fafc'
+  const chartText = isDark ? '#8b919e' : '#475569'
+  const chartGrid = isDark ? '#15171c' : '#e2e8f0'
+  const chartBorder = isDark ? '#1a1d23' : '#cbd5e1'
 
   const normalize = useCallback((points: PricePoint[]): PricePoint[] => {
     const seen = new Set<number>()
@@ -268,12 +268,12 @@ export function Chart({
 
     if (chartType === 'candles') {
       const series = chart.addCandlestickSeries({
-        upColor: '#10b981',
-        downColor: '#ef4444',
-        borderUpColor: '#10b981',
-        borderDownColor: '#ef4444',
-        wickUpColor: '#10b981',
-        wickDownColor: '#ef4444',
+        upColor: '#26a69a',
+        downColor: '#ef5350',
+        borderUpColor: '#26a69a',
+        borderDownColor: '#ef5350',
+        wickUpColor: '#26a69a',
+        wickDownColor: '#ef5350',
         priceScaleId: 'right',
       })
       series.setData(formatData(data))
@@ -306,7 +306,7 @@ export function Chart({
       const last = data[data.length - 1]
       lastPriceLineRef.current = mainSeries.createPriceLine({
         price: last.close,
-        color: last.close >= last.open ? '#22c55e' : '#ef4444',
+        color: last.close >= last.open ? '#26a69a' : '#ef5350',
         lineWidth: 1 as LineWidth,
         lineStyle: LineStyle.Dashed,
         axisLabelVisible: true,
@@ -494,6 +494,7 @@ export function Chart({
       onTrendlinesChangeRef.current?.([...trendlinesRef.current, line])
       pendingStart = null
       activeDraw = null
+      onDrawingModeChangeRef.current?.('none')
     }
 
     const startDraw = (time: number, price: number) => {
@@ -508,6 +509,7 @@ export function Chart({
           time,
         )
         onTrendlinesChangeRef.current?.([...trendlinesRef.current, line])
+        onDrawingModeChangeRef.current?.('none')
         return
       }
       pendingStart = { time, price }
@@ -573,17 +575,6 @@ export function Chart({
         height={plotSize.height}
       />
 
-      {drawingMode !== 'none' && (
-        <TrendlineToolbar
-          mode={internalDrawingMode}
-          onModeChange={(m) => {
-            setInternalDrawingMode(m)
-            onDrawingModeChange?.(m)
-          }}
-          onClear={() => onTrendlinesChange?.([])}
-          className="absolute top-2 right-2 z-20"
-        />
-      )}
 
       {symbol && (
         <div className="pointer-events-none absolute inset-0 z-10 flex select-none items-center justify-center">

@@ -36,16 +36,16 @@ function App() {
       <ToastContainer />
       <Header />
       {/* View switcher */}
-      <div className="flex items-center gap-1 border-b border-slate-800/60 bg-slate-950/80 px-4 py-1.5">
+      <div className="flex h-10 items-end gap-5 border-b border-white/[0.06] bg-slate-950/80 px-5">
         {(['predictor', 'practice'] as View[]).map((v) => (
           <button
             key={v}
             onClick={() => setView(v)}
             className={cn(
-              'rounded-md px-3 py-1.5 text-xs font-medium transition-colors',
+              '-mb-px border-b-2 pb-2.5 text-[13px] font-medium transition-colors',
               view === v
-                ? 'bg-primary-600 text-white'
-                : 'text-slate-400 hover:bg-slate-800 hover:text-slate-100',
+                ? 'border-white text-white'
+                : 'border-transparent text-slate-500 hover:text-slate-200',
             )}
           >
             {v === 'predictor' ? 'Predictor' : 'Practice Trading'}

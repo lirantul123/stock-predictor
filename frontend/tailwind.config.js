@@ -9,6 +9,11 @@ export default {
     extend: {
       colors: {
         transparent: 'transparent',
+        // Neutral near-black palette (trading-terminal look) replaces Tailwind slate app-wide
+        slate: {
+          50: '#f7f8f9', 100: '#eceef1', 200: '#d5d8de', 300: '#b4b9c3', 400: '#8b919e',
+          500: '#5f6572', 600: '#3d424d', 700: '#2a2e37', 800: '#1a1d23', 900: '#0e1014', 950: '#08090b',
+        },
         current: 'currentColor',
         // Financial palette
         finance: {
@@ -96,9 +101,9 @@ export default {
         'sm': '0.375rem',
         'md': '0.5rem',
         'lg': '0.75rem',
-        'xl': '1rem',
-        '2xl': '1.5rem',
-        '3xl': '2rem',
+        'xl': '0.625rem',
+        '2xl': '0.75rem',
+        '3xl': '1rem',
         'full': '9999px',
       },
       boxShadow: {

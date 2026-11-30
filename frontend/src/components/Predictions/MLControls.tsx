@@ -61,7 +61,7 @@ export function MLControls({ horizon, onHorizonChange, className }: MLControlsPr
               className={cn(
                 'min-h-8 rounded-md px-2 py-1.5 font-mono text-[11px] font-medium transition-colors',
                 horizon === d
-                  ? 'bg-primary-600 text-white'
+                  ? 'bg-white/10 text-white'
                   : 'text-slate-400 hover:bg-slate-800 hover:text-slate-100',
               )}
             >

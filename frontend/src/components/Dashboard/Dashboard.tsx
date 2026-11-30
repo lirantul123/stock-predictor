@@ -20,6 +20,7 @@ import { describeMarket } from '../../utils/market'
 import type { IChartApi } from 'lightweight-charts'
 import type { Trendline } from '../Chart/trendlines'
 import type { DrawingMode } from '../Chart/TrendlineToolbar'
+import { DrawingRail } from '../Chart/DrawingRail'
 
 /** Shared empty array so the memo above keeps a stable reference. */
 const EMPTY_TRENDLINES: Trendline[] = []
@@ -98,9 +99,9 @@ export function Dashboard() {
         {/* Chart card — the primary focus */}
         <section
           aria-label={`${currentSymbol} price chart`}
-          className="overflow-hidden rounded-2xl border border-slate-800/70 bg-slate-900/30"
+          className="overflow-hidden rounded-lg border border-white/[0.06] bg-[#08090b]"
         >
-          <header className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-800/60 px-4 py-3">
+          <header className="flex flex-wrap items-center justify-between gap-3 border-b border-white/[0.06] px-4 py-2.5">
             <div className="flex min-w-0 items-center gap-3">
               <div>
                 <div className="flex items-baseline gap-2">
@@ -128,7 +129,7 @@ export function Dashboard() {
               </div>
             </div>
 
-            <div className="flex items-center gap-1 rounded-lg border border-slate-700/70 bg-slate-900/85 p-1">
+            <div className="flex items-center gap-0.5">
               {chartTypes.map((type) => (
                 <button
                   key={type.value}
@@ -137,8 +138,8 @@ export function Dashboard() {
                   className={cn(
                     'min-h-8 rounded-md px-2.5 py-1.5 text-[11px] font-medium transition-colors',
                     chartType === type.value
-                      ? 'bg-primary-600 text-white'
-                      : 'text-slate-400 hover:bg-slate-800 hover:text-slate-100',
+                      ? 'bg-white/10 text-white'
+                      : 'text-slate-400 hover:bg-white/[0.06] hover:text-white',
                   )}
                 >
                   {type.label}
@@ -155,24 +156,17 @@ export function Dashboard() {
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 8V5a1 1 0 011-1h3m8 0h3a1 1 0 011 1v3m0 8v3a1 1 0 01-1 1h-3M8 20H5a1 1 0 01-1-1v-3" />
                 </svg>
               </button>
-              <div className="mx-1 h-4 w-px bg-slate-700" />
-              <button
-                onClick={() => setDrawingMode(drawingMode === 'none' ? 'line' : 'none')}
-                className={cn(
-                  'min-h-8 rounded-md px-2.5 py-1.5 text-[11px] font-medium transition-colors',
-                  drawingMode !== 'none'
-                    ? 'bg-primary-600 text-white'
-                    : 'text-slate-400 hover:bg-slate-800 hover:text-slate-100',
-                )}
-                title="Draw lines on chart"
-                aria-label={drawingMode !== 'none' ? 'Stop drawing' : 'Start drawing'}
-              >
-                ✎
-              </button>
             </div>
           </header>
 
-          <div className="relative h-[clamp(300px,44vh,620px)] sm:h-[clamp(340px,52vh,620px)]">
+          <div className="flex h-[clamp(340px,62vh,760px)]">
+            <DrawingRail
+              mode={drawingMode}
+              onModeChange={setDrawingMode}
+              onClear={() => setTrendlines([])}
+              lineCount={trendlines.length}
+            />
+          <div className={cn('relative min-w-0 flex-1', drawingMode !== 'none' && 'cursor-crosshair')}>
             <Chart
               data={history ?? []}
               symbol={currentSymbol}
@@ -194,6 +188,7 @@ export function Dashboard() {
                 <p className="text-sm text-slate-400">Loading market data...</p>
               </div>
             )}
+          </div>
           </div>
         </section>
 
