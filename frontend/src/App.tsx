@@ -53,7 +53,7 @@ function App() {
         ))}
       </div>
       <div className="flex-1 flex">
-        <Sidebar isOpen={sidebarOpen} onClose={() => useUIStore.getState().setSidebarOpen(false)} />
+        {view === 'predictor' && <Sidebar isOpen={sidebarOpen} onClose={() => useUIStore.getState().setSidebarOpen(false)} />}
         <main className="flex-1 lg:ml-0 min-w-0 overflow-hidden">
           {view === 'predictor' ? <Dashboard /> : <PracticeTrading />}
         </main>
