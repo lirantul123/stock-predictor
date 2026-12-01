@@ -54,20 +54,3 @@ export function usePredictionHistory(symbol: string | null | undefined) {
     staleTime: 60_000,
   })
 }
-
-export function useUpdatePredictionNote() {
-  return {
-    mutate: async (params: {
-      symbol: string
-      predictionId: number
-      note?: string
-      expectedDirection?: string
-    }) => {
-      const qs = new URLSearchParams()
-      if (params.note !== undefined) qs.set('note', params.note)
-      if (params.expectedDirection !== undefined)
-        qs.set('expected_direction', params.expectedDirection)
-      return api.patch(`/api/predictions/${params.symbol}/${params.predictionId}?${qs.toString()}`)
-    },
-  }
-}

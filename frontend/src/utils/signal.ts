@@ -23,12 +23,6 @@ export function signalTone(signal: string): SignalTone {
   return 'neutral'
 }
 
-export function changeTone(change: number): SignalTone {
-  if (change > 0) return 'positive'
-  if (change < 0) return 'negative'
-  return 'neutral'
-}
-
 export function toneText(tone: SignalTone, extra?: string) {
   return cn(toneColor[tone], extra)
 }

@@ -26,12 +26,6 @@ export function currencyOf(currency?: string | null): string {
   return 'USD'
 }
 
-export function formatPriceCompact(price: number): string {
-  if (price >= 100) return price.toFixed(2)
-  if (price >= 1) return price.toFixed(4)
-  return price.toFixed(6)
-}
-
 export function formatChange(change: number, changePercent: number): string {
   const sign = change >= 0 ? '+' : ''
   return `${sign}${change.toFixed(2)} (${sign}${changePercent.toFixed(2)}%)`
@@ -55,59 +49,8 @@ export function formatTimestamp(ts: number, options?: Intl.DateTimeFormatOptions
   })
 }
 
-export function formatDate(ts: number): string {
-  return new Date(ts).toLocaleDateString('en-US', {
-    month: 'short',
-    day: 'numeric',
-    year: 'numeric',
-  })
-}
-
-export function formatTime(ts: number): string {
-  return new Date(ts).toLocaleTimeString('en-US', {
-    hour: '2-digit',
-    minute: '2-digit',
-    hour12: false,
-  })
-}
-
-export function getChangeColor(change: number): 'up' | 'down' | 'neutral' {
-  if (change > 0) return 'up'
-  if (change < 0) return 'down'
-  return 'neutral'
-}
-
-export function debounce<T extends (...args: unknown[]) => unknown>(
-  fn: T,
-  ms: number
-): (...args: Parameters<T>) => void {
-  let timeoutId: ReturnType<typeof setTimeout>
-  return (...args: Parameters<T>) => {
-    clearTimeout(timeoutId)
-    timeoutId = setTimeout(() => fn(...args), ms)
-  }
-}
-
-export function throttle<T extends (...args: unknown[]) => unknown>(
-  fn: T,
-  ms: number
-): (...args: Parameters<T>) => void {
-  let lastRun = 0
-  return (...args: Parameters<T>) => {
-    const now = Date.now()
-    if (now - lastRun >= ms) {
-      lastRun = now
-      fn(...args)
-    }
-  }
-}
-
 export function generateId(): string {
   return `${Date.now()}-${Math.random().toString(36).substr(2, 9)}`
-}
-
-export function sleep(ms: number): Promise<void> {
-  return new Promise((resolve) => setTimeout(resolve, ms))
 }
 
 export function clamp(value: number, min: number, max: number): number {

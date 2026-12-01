@@ -17,6 +17,7 @@ import { TrendlineOverlay } from '../Chart/TrendlineOverlay'
 import type { DrawingMode } from '../Chart/TrendlineToolbar'
 import { createTrendline, type Trendline } from '../Chart/trendlines'
 import { hitTestTrendline } from '../Chart/trendlineProjection'
+import { tradeSounds, isMuted, setMuted } from '../../utils/tradeSounds'
 import { useDrawingStore } from '../../stores/drawings'
 
 const NO_LINES: Trendline[] = []
@@ -185,6 +186,8 @@ export function PracticeTrading() {
   const [journal, setJournal] = useState<ClosedTrade[]>(() => readLS(LS_JOURNAL, []))
   const [balance, setBalance] = useState<number>(() => readLS(LS_BALANCE, START_BALANCE))
   const [showAnalytics, setShowAnalytics] = useState(false)
+  const [muted, setMutedState] = useState(isMuted)
+  const toggleMute = () => { setMuted(!muted); setMutedState(!muted) }
   const [arming, setArming] = useState<'sl' | 'tp' | null>(null)
 
   // overlay geometry, recomputed every frame
@@ -431,6 +434,8 @@ export function PracticeTrading() {
     setJournal((j) => [t, ...j].slice(0, 500))
     setPos(null)
     setArming(null)
+    if (reason === 'sl') tradeSounds.stopLoss()
+    if (reason === 'tp') tradeSounds.takeProfit()
     if (reason === 'sl') toast({ type: 'error', title: `Stop loss hit · ${usd(pnl, true)}` })
     if (reason === 'tp') toast({ type: 'success', title: `Take profit hit · ${usd(pnl, true)}` })
   }, [scenario])
@@ -444,6 +449,7 @@ export function PracticeTrading() {
     const sl = Number((price - dir * atr).toFixed(priceDecimals(price)))
     const tp = Number((price + dir * atr * rr).toFixed(priceDecimals(price)))
     setPos({ side, qty, entry: price, entryIndex: curIdx, entryTime: bar.timestamp, sl, tp })
+    tradeSounds[side]()
   }
 
   // SL/TP check on every newly revealed bar
@@ -880,6 +886,15 @@ export function PracticeTrading() {
             </>
           )}
         </div>
+
+        <button onClick={toggleMute} title={muted ? 'Unmute sounds' : 'Mute sounds'}
+          className={cn('grid h-9 w-9 place-items-center rounded-lg transition',
+            muted ? 'text-slate-500 hover:bg-white/[0.05] hover:text-white' : 'text-slate-300 hover:bg-white/[0.05] hover:text-white')}>
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+            <path d="M11 5 6 9H3v6h3l5 4V5z" />
+            {muted ? <path d="m22 9-6 6M16 9l6 6" /> : <path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13" />}
+          </svg>
+        </button>
 
         <button onClick={() => setShowAnalytics((s) => !s)}
           className={cn('flex h-9 items-center gap-1.5 rounded-lg px-3 text-sm font-medium transition',
