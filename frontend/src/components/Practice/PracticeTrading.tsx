@@ -255,9 +255,9 @@ export function PracticeTrading() {
 
   const changeTf = (tf: string) => {
     if (tf === interval) return
+    if (pos) closePosition(price, 'manual')
     setIntervalTf(tf)
     if (!scenario) return
-    // Keep the replay clock; an open position stays valid since it is price based.
     load({ symbol: scenario.symbol, interval: tf, at: bar?.timestamp })
   }
 
@@ -366,7 +366,7 @@ export function PracticeTrading() {
     const lastT = scenario.history[curIdx]?.timestamp ?? 0
     const m: SeriesMarker<Time>[] = []
     const visible = (t: number) => t <= lastT
-    for (const t of roundTrades.filter((x) => x.symbol === scenario.symbol)) {
+    for (const t of roundTrades.filter((x) => x.symbol === scenario.symbol && x.interval === scenario.interval)) {
       if (visible(t.entryTime)) m.push({ time: (t.entryTime / 1000) as UTCTimestamp, position: t.side === 'long' ? 'belowBar' : 'aboveBar', shape: t.side === 'long' ? 'arrowUp' : 'arrowDown', color: t.side === 'long' ? C.up : C.down })
       if (visible(t.exitTime)) m.push({ time: (t.exitTime / 1000) as UTCTimestamp, position: 'aboveBar', shape: 'circle', color: t.pnl >= 0 ? C.up : C.down, text: usd0(t.pnl), size: 0.6 })
     }
@@ -558,14 +558,12 @@ export function PracticeTrading() {
         if (px == null || !isFinite(t)) return
         if (dm === 'horizontal' || dm === 'vertical') {
           save([...linesRef.current, createTrendline(dm, px as number, px as number, t, t)])
-          setDrawMode('none')
         } else if (!drawStart.current) {
           drawStart.current = { time: t, price: px as number }
         } else {
           const st = drawStart.current
           save([...linesRef.current, createTrendline(dm, st.price, px as number, st.time, t)])
           drawStart.current = null
-          setDrawMode('none')
         }
         return
       }
@@ -650,7 +648,7 @@ export function PracticeTrading() {
 
   if (!scenario) {
     return (
-      <div className="flex h-[calc(100vh-7.5rem)] items-center justify-center bg-[#08090b]">
+      <div className="flex h-[calc(100vh-6.5rem)] items-center justify-center bg-[#08090b]">
         {loading
           ? <span className="h-5 w-5 animate-spin rounded-full border-2 border-slate-700 border-t-white" />
           : <button onClick={() => load()} className="rounded-lg bg-white/10 px-4 py-2 text-sm text-white hover:bg-white/15">Retry</button>}
@@ -669,7 +667,7 @@ export function PracticeTrading() {
   const chipBase = 'pointer-events-auto absolute right-[calc(var(--sw)+6px)] flex -translate-y-1/2 items-center rounded px-2 py-[3px] font-mono text-[11px] font-semibold shadow-lg select-none whitespace-nowrap'
 
   return (
-    <div className="flex h-[calc(100vh-7.5rem)] min-h-[520px] flex-col bg-[#08090b] text-slate-200">
+    <div className="flex h-[calc(100vh-6.5rem)] min-h-[520px] flex-col bg-[#08090b] text-slate-200">
       {/* ---------------- top toolbar ---------------- */}
       <div className="flex h-11 shrink-0 items-center gap-1 border-b border-white/[0.06] px-2">
         <SymbolSearch current={scenario.symbol} onPick={(sym) => newRound(sym)} />
