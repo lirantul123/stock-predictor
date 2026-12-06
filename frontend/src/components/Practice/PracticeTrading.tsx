@@ -559,7 +559,7 @@ export function PracticeTrading() {
         const px = s.coordinateToPrice(param.point.y)
         const t = param.time != null ? Number(param.time) : Number(chart.timeScale().coordinateToTime(param.point.x))
         if (px == null || !isFinite(t)) return
-        if (dm === 'horizontal' || dm === 'vertical') {
+        if (dm === 'horizontal' || dm === 'vertical' || dm === 'poc') {
           save([...linesRef.current, createTrendline(dm, px as number, px as number, t, t)])
           setDrawPreview(null)
           onDrawingModeChangeRef.current?.('none')
@@ -590,7 +590,7 @@ export function PracticeTrading() {
     if (!chart) return
     const h = (param: { point?: { x: number; y: number }; time?: unknown }) => {
       const dm = drawModeRef.current
-      if (dm === 'none' || dm === 'erase' || dm === 'horizontal' || dm === 'vertical') return
+      if (dm === 'none' || dm === 'erase' || dm === 'horizontal' || dm === 'vertical' || dm === 'poc') return
       const st = drawStart.current
       if (!st || !param.point || param.time == null) return
       const s = seriesRef.current
@@ -695,25 +695,27 @@ export function PracticeTrading() {
   return (
     <div className="flex h-[calc(100vh-6.5rem)] min-h-[300px] flex-col bg-[#08090b] text-slate-200">
       {/* ---------------- top toolbar ---------------- */}
-      <div className="flex h-11 shrink-0 items-center gap-1 border-b border-white/[0.06] px-2">
-        <SymbolSearch current={scenario.symbol} onPick={(sym) => newRound(sym)} />
+      <div className="flex h-11 shrink-0 items-center gap-1 overflow-x-auto border-b border-white/[0.06] px-2 scrollbar-none">
+        <div className="flex shrink-0 items-center gap-1">
+          <SymbolSearch current={scenario.symbol} onPick={(sym) => newRound(sym)} />
+        </div>
 
         <Divider />
-        <div className="flex items-center">
+        <div className="flex shrink-0 items-center">
           {TIMEFRAMES.map((t) => (
             <button key={t.value} onClick={() => changeTf(t.value)} disabled={loading}
-              className={cn('h-8 rounded-md px-2.5 text-[13px] font-medium transition',
+              className={cn('h-8 rounded-md px-2 text-[13px] font-medium transition',
                 interval === t.value ? 'bg-white/10 text-white' : 'text-slate-400 hover:bg-white/[0.05] hover:text-white')}>
               {t.label}
             </button>
           ))}
         </div>
         <Divider />
-        <ToolbarBtn onClick={() => newRound()} title="New random replay">
-          <Icon d={I.shuffle} /> <span className="hidden md:inline">Random</span>
+        <ToolbarBtn onClick={() => newRound()} title="New random replay" className="shrink-0">
+          <Icon d={I.shuffle} /> <span className="hidden sm:inline">Random</span>
         </ToolbarBtn>
 
-        <div className="ml-auto flex items-center gap-1">
+        <div className="ml-auto flex shrink-0 items-center gap-1">
           {loading && <span className="mr-2 h-3 w-3 animate-spin rounded-full border-2 border-slate-600 border-t-white" />}
           <ToolbarBtn onClick={fit} title="Reset view"><Icon d={I.fit} /></ToolbarBtn>
           <ToolbarBtn onClick={resetAccount} title="Reset account"><Icon d={I.reset} /></ToolbarBtn>
@@ -749,7 +751,7 @@ export function PracticeTrading() {
               lines={lines}
               width={geo.w}
               height={geo.h}
-              preview={drawPreview && drawMode !== 'none' && drawMode !== 'erase' && drawMode !== 'horizontal' && drawMode !== 'vertical'
+              preview={drawPreview && drawMode !== 'none' && drawMode !== 'erase' && drawMode !== 'horizontal' && drawMode !== 'vertical' && drawMode !== 'poc'
                 ? { mode: drawMode, start: drawPreview.start, end: drawPreview.end }
                 : null}
             />
@@ -1126,10 +1128,10 @@ function Stat({ label, value, tone }: { label: string; value: string; tone?: num
 function Divider() {
   return <div className="mx-1.5 h-5 w-px bg-white/[0.08]" />
 }
-function ToolbarBtn({ children, onClick, title }: { children: React.ReactNode; onClick: () => void; title?: string }) {
+function ToolbarBtn({ children, onClick, title, className }: { children: React.ReactNode; onClick: () => void; title?: string; className?: string }) {
   return (
     <button onClick={onClick} title={title}
-      className="flex h-8 items-center gap-1.5 rounded-md px-2.5 text-[13px] text-slate-400 transition hover:bg-white/[0.06] hover:text-white">
+      className={cn('flex h-8 items-center gap-1.5 rounded-md px-2.5 text-[13px] text-slate-400 transition hover:bg-white/[0.06] hover:text-white', className)}>
       {children}
     </button>
   )

@@ -1,4 +1,4 @@
-export type TrendlineMode = 'line' | 'ray' | 'extended' | 'horizontal' | 'vertical'
+export type TrendlineMode = 'line' | 'ray' | 'extended' | 'horizontal' | 'vertical' | 'fibonacci' | 'long_box' | 'short_box' | 'poc'
 
 export interface Trendline {
   id: string

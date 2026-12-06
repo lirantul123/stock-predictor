@@ -63,6 +63,11 @@ export function projectTrendline(
 ): { a: Point; b: Point } | null {
   const timeScale = chart.timeScale()
 
+  // These modes are rendered entirely in TrendlineOverlay, not via projection
+  if (line.mode === 'fibonacci' || line.mode === 'long_box' || line.mode === 'short_box' || line.mode === 'poc') {
+    return null
+  }
+
   if (line.mode === 'horizontal') {
     const y = series.priceToCoordinate(line.price1)
     if (y == null) return null

@@ -512,7 +512,7 @@ export function Chart({
       if (price == null || !isFinite(price)) return
       const time = Number(param.time) as UTCTimestamp
 
-      if (dm === 'horizontal' || dm === 'vertical') {
+      if (dm === 'horizontal' || dm === 'vertical' || dm === 'poc') {
         onTrendlinesChangeRef.current?.([...trendlinesRef.current, createTrendline(dm, price, price, time, time)])
         onDrawingModeChangeRef.current?.('none')
         setDrawPreview(null)
@@ -533,7 +533,7 @@ export function Chart({
     // Ghost / rubber-band preview while placing second point
     chart.subscribeCrosshairMove((param: MouseEventParams) => {
       const dm = drawingModeRef.current
-      if (dm === 'none' || dm === 'erase' || dm === 'horizontal' || dm === 'vertical') return
+      if (dm === 'none' || dm === 'erase' || dm === 'horizontal' || dm === 'vertical' || dm === 'poc') return
       const st = pendingStartRef.current
       if (!st || !param.point || !param.time || !mainSeries) return
       const price = mainSeries.coordinateToPrice(param.point.y)

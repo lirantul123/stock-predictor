@@ -1,6 +1,6 @@
 import { cn } from '@/utils/helpers'
 
-export type DrawingMode = 'none' | 'line' | 'ray' | 'extended' | 'horizontal' | 'vertical' | 'erase'
+export type DrawingMode = 'none' | 'line' | 'ray' | 'extended' | 'horizontal' | 'vertical' | 'fibonacci' | 'long_box' | 'short_box' | 'poc' | 'erase'
 
 const MODES: { id: DrawingMode; label: string; title: string; icon: string }[] = [
   { id: 'none', label: 'Off', title: 'Drawing off', icon: '' },
