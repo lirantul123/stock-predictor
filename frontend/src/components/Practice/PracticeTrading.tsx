@@ -199,13 +199,16 @@ export function PracticeTrading() {
   const [autoScale, setAutoScale] = useState(true)
   const [livePrice, setLivePrice] = useState<number | null>(null)
   const [drawMode, setDrawMode] = useState<DrawingMode>('none')
+  const [drawPreview, setDrawPreview] = useState<{ start: { time: number; price: number }; end: { time: number; price: number } } | null>(null)
   const drawStart = useRef<{ time: number; price: number } | null>(null)
   const linesKey = scenario ? `practice:${scenario.symbol}` : ''
   const lines = useDrawingStore((st) => (linesKey ? st.bySymbol[linesKey] : undefined)) ?? NO_LINES
   const setStoreLines = useDrawingStore((st) => st.setLines)
   const linesRef = useRef(lines); linesRef.current = lines
   const drawModeRef = useRef(drawMode); drawModeRef.current = drawMode
-  useEffect(() => { drawStart.current = null }, [drawMode])
+  const onDrawingModeChangeRef = useRef((m: DrawingMode) => setDrawMode(m))
+  onDrawingModeChangeRef.current = (m: DrawingMode) => setDrawMode(m)
+  useEffect(() => { drawStart.current = null; setDrawPreview(null) }, [drawMode])
 
   useEffect(() => writeLS(LS_BALANCE, balance), [balance])
   useEffect(() => writeLS(LS_JOURNAL, journal), [journal])
@@ -549,7 +552,7 @@ export function PracticeTrading() {
         const save = (l: Trendline[]) => setStoreLines(linesKey, l)
         if (dm === 'erase') {
           const el = containerRef.current
-          const id = hitTestTrendline(linesRef.current, chart, s, param.point, el?.clientWidth ?? 0, el?.clientHeight ?? 0)
+          const id = hitTestTrendline(linesRef.current, chart, s, param.point, el?.clientWidth ?? 0, el?.clientHeight ?? 0, 12)
           if (id) save(linesRef.current.filter((l) => l.id !== id))
           return
         }
@@ -558,12 +561,16 @@ export function PracticeTrading() {
         if (px == null || !isFinite(t)) return
         if (dm === 'horizontal' || dm === 'vertical') {
           save([...linesRef.current, createTrendline(dm, px as number, px as number, t, t)])
+          setDrawPreview(null)
+          onDrawingModeChangeRef.current?.('none')
         } else if (!drawStart.current) {
           drawStart.current = { time: t, price: px as number }
         } else {
           const st = drawStart.current
           save([...linesRef.current, createTrendline(dm, st.price, px as number, st.time, t)])
           drawStart.current = null
+          setDrawPreview(null)
+          onDrawingModeChangeRef.current?.('none')
         }
         return
       }
@@ -575,6 +582,25 @@ export function PracticeTrading() {
     }
     chart.subscribeClick(h)
     return () => chart.unsubscribeClick(h)
+  })
+
+  // Ghost / rubber-band preview while placing second point
+  useEffect(() => {
+    const chart = chartRef.current
+    if (!chart) return
+    const h = (param: { point?: { x: number; y: number }; time?: unknown }) => {
+      const dm = drawModeRef.current
+      if (dm === 'none' || dm === 'erase' || dm === 'horizontal' || dm === 'vertical') return
+      const st = drawStart.current
+      if (!st || !param.point || param.time == null) return
+      const s = seriesRef.current
+      if (!s) return
+      const price = s.coordinateToPrice(param.point.y)
+      if (price == null) return
+      setDrawPreview({ start: st, end: { time: Number(param.time), price } })
+    }
+    chart.subscribeCrosshairMove(h)
+    return () => chart.unsubscribeCrosshairMove(h)
   })
 
   const setLevel = (which: 'sl' | 'tp', px: number) => {
@@ -667,7 +693,7 @@ export function PracticeTrading() {
   const chipBase = 'pointer-events-auto absolute right-[calc(var(--sw)+6px)] flex -translate-y-1/2 items-center rounded px-2 py-[3px] font-mono text-[11px] font-semibold shadow-lg select-none whitespace-nowrap'
 
   return (
-    <div className="flex h-[calc(100vh-6.5rem)] min-h-[520px] flex-col bg-[#08090b] text-slate-200">
+    <div className="flex h-[calc(100vh-6.5rem)] min-h-[300px] flex-col bg-[#08090b] text-slate-200">
       {/* ---------------- top toolbar ---------------- */}
       <div className="flex h-11 shrink-0 items-center gap-1 border-b border-white/[0.06] px-2">
         <SymbolSearch current={scenario.symbol} onPick={(sym) => newRound(sym)} />
@@ -717,7 +743,16 @@ export function PracticeTrading() {
         <div className="relative min-w-0 flex-1">
           <div ref={containerRef} className={cn('absolute inset-0', (arming || drawMode !== 'none') && 'cursor-crosshair')} />
           {geo && (
-            <TrendlineOverlay chart={chartRef.current} series={seriesRef.current} lines={lines} width={geo.w} height={geo.h} />
+            <TrendlineOverlay
+              chart={chartRef.current}
+              series={seriesRef.current}
+              lines={lines}
+              width={geo.w}
+              height={geo.h}
+              preview={drawPreview && drawMode !== 'none' && drawMode !== 'erase' && drawMode !== 'horizontal' && drawMode !== 'vertical'
+                ? { mode: drawMode, start: drawPreview.start, end: drawPreview.end }
+                : null}
+            />
           )}
 
           {/* legend */}
@@ -784,7 +819,7 @@ export function PracticeTrading() {
 
         {/* ---------------- analytics drawer ---------------- */}
         {showAnalytics && (
-          <aside className="w-80 shrink-0 overflow-y-auto border-l border-white/[0.06] bg-[#0b0c0f]">
+          <aside className="hidden w-72 shrink-0 overflow-y-auto border-l border-white/[0.06] bg-[#0b0c0f] sm:block lg:w-80">
             <div className="flex items-center justify-between px-4 py-3">
               <h3 className="text-sm font-semibold text-white">Analytics</h3>
               <button onClick={() => setShowAnalytics(false)} className="text-slate-500 hover:text-white">✕</button>
@@ -828,96 +863,129 @@ export function PracticeTrading() {
         )}
       </div>
 
-      {/* ---------------- bottom bar ---------------- */}
-      <div className="flex h-14 shrink-0 items-center gap-2 overflow-x-auto border-t border-white/[0.06] px-2">
-        <BarBtn onClick={stepBack} disabled={!!pos || revealed <= 1} title="Step back (←)"><Icon d={I.stepB} /></BarBtn>
-        <button onClick={() => setPlaying((p) => !p)} disabled={atEnd}
-          className="grid h-9 w-11 place-items-center rounded-lg bg-white/10 text-white transition hover:bg-white/15 disabled:opacity-40" title="Play / pause">
-          <Icon d={playing ? I.pause : I.play} />
-        </button>
-        <BarBtn onClick={step} disabled={atEnd} title="Step forward (→)"><Icon d={I.stepF} /></BarBtn>
-
-        <Cycle value={`${speed}×`} onClick={() => setSpeed(SPEEDS[(SPEEDS.indexOf(speed) + 1) % SPEEDS.length])} title="Replay speed" />
-        <Cycle value={`1:${rr}`} accent onClick={() => setRr(RR_OPTIONS[(RR_OPTIONS.indexOf(rr) + 1) % RR_OPTIONS.length])} title="Default risk:reward for new trades" />
-
-        <span className="hidden items-center gap-1.5 whitespace-nowrap text-xs text-slate-500 xl:flex">
-          hold <kbd className="rounded border border-white/15 px-1.5 py-0.5 font-sans text-[11px] text-slate-300">Space</kbd> to play
-        </span>
-
-        <div className="mx-auto flex items-center gap-2">
-          <div className="flex h-9 items-center rounded-lg border border-white/[0.08]">
-            <button onClick={() => setQty((q) => Math.max(qtyStep(price), roundTo(q - qtyStep(price), qtyStep(price))))} disabled={!!pos}
-              className="h-full px-2.5 text-slate-400 hover:text-white disabled:opacity-40">−</button>
-            <input
-              value={pos ? pos.qty : qty}
-              disabled={!!pos}
-              onChange={(e) => { const v = Number(e.target.value); if (isFinite(v) && v > 0) setQty(v) }}
-              className="w-16 bg-transparent text-center font-mono text-sm font-semibold text-blue-400 outline-none"
-            />
-            <button onClick={() => setQty((q) => roundTo(q + qtyStep(price), qtyStep(price)))} disabled={!!pos}
-              className="h-full px-2.5 text-slate-400 hover:text-white disabled:opacity-40">+</button>
+      {/* ---------------- bottom bar (2 rows on mobile, 1 row on desktop) ---------------- */}
+      <div className="shrink-0 border-t border-white/[0.06]">
+        {/* Row 1: playback + speed + status */}
+        <div className="flex h-10 items-center gap-1.5 border-b border-white/[0.04] px-2 sm:hidden">
+          <BarBtn onClick={stepBack} disabled={!!pos || revealed <= 1} title="Step back"><Icon d={I.stepB} /></BarBtn>
+          <button onClick={() => setPlaying((p) => !p)} disabled={atEnd}
+            className="grid h-8 w-10 place-items-center rounded-lg bg-white/10 text-white transition hover:bg-white/15 disabled:opacity-40">
+            <Icon d={playing ? I.pause : I.play} />
+          </button>
+          <BarBtn onClick={step} disabled={atEnd} title="Step forward"><Icon d={I.stepF} /></BarBtn>
+          <Cycle value={`${speed}×`} onClick={() => setSpeed(SPEEDS[(SPEEDS.indexOf(speed) + 1) % SPEEDS.length])} title="Speed" />
+          <Cycle value={`1:${rr}`} accent onClick={() => setRr(RR_OPTIONS[(RR_OPTIONS.indexOf(rr) + 1) % RR_OPTIONS.length])} title="R:R" />
+          <div className="ml-auto flex items-center gap-2 pr-1">
+            <div className="text-right">
+              <div className="text-[8px] font-semibold tracking-widest text-slate-500">P&L</div>
+              <div className={cn('font-mono text-[12px] font-semibold leading-tight', !pos ? 'text-slate-600' : openPnl >= 0 ? 'text-emerald-400' : 'text-red-400')}>
+                {pos ? usd(openPnl, true) : '—'}
+              </div>
+            </div>
+            <div className="h-6 w-px bg-white/[0.08]" />
+            <div className="text-right">
+              <div className="text-[8px] font-semibold tracking-widest text-slate-500">BAL</div>
+              <div className="font-mono text-[13px] font-bold text-white">{usd(balance)}</div>
+            </div>
           </div>
-          <span className="hidden whitespace-nowrap font-mono text-[11px] text-slate-500 lg:inline">
-            ≈ {usd((pos?.qty ?? qty) * price).replace('.00', '')}
-          </span>
-
-          {!pos ? (
-            <>
-              <button onClick={() => open('long')} disabled={atEnd}
-                className="flex h-9 items-center gap-1.5 rounded-lg bg-white/[0.06] px-4 text-sm font-semibold text-white transition hover:bg-emerald-500/20 disabled:opacity-40">
-                <Icon d={I.up} className="text-emerald-400" /> Buy
-              </button>
-              <button onClick={() => open('short')} disabled={atEnd}
-                className="flex h-9 items-center gap-1.5 rounded-lg bg-white/[0.06] px-4 text-sm font-semibold text-white transition hover:bg-red-500/20 disabled:opacity-40">
-                <Icon d={I.down} className="text-red-400" /> Sell
-              </button>
-            </>
-          ) : (
-            <>
-              <span className={cn('whitespace-nowrap font-mono text-sm font-semibold', pos.side === 'long' ? 'text-emerald-400' : 'text-red-400')}>
-                {pos.side === 'long' ? '▲ LONG' : '▼ SHORT'} {pos.qty} @ {fmtP(pos.entry)}
-              </span>
-              <button onClick={() => closePosition(price, 'manual')}
-                className="h-9 rounded-lg bg-white/10 px-4 text-sm font-semibold text-white transition hover:bg-white/20">
-                Close
-              </button>
-            </>
-          )}
         </div>
 
-        <button onClick={toggleMute} title={muted ? 'Unmute sounds' : 'Mute sounds'}
-          className={cn('grid h-9 w-9 place-items-center rounded-lg transition',
-            muted ? 'text-slate-500 hover:bg-white/[0.05] hover:text-white' : 'text-slate-300 hover:bg-white/[0.05] hover:text-white')}>
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-            <path d="M11 5 6 9H3v6h3l5 4V5z" />
-            {muted ? <path d="m22 9-6 6M16 9l6 6" /> : <path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13" />}
-          </svg>
-        </button>
-
-        <button onClick={() => setShowAnalytics((s) => !s)}
-          className={cn('flex h-9 items-center gap-1.5 rounded-lg px-3 text-sm font-medium transition',
-            showAnalytics ? 'bg-white/10 text-white' : 'text-slate-400 hover:bg-white/[0.05] hover:text-white')}>
-          <Icon d={I.chart} /> Analytics
-        </button>
-
-        <div className="ml-2 flex items-end gap-5 whitespace-nowrap pr-1">
-          <div className="text-right">
-            <div className="text-[9px] font-semibold tracking-widest text-slate-500">OPEN P&amp;L</div>
-            <div className={cn('font-mono text-[15px] font-semibold leading-tight', !pos ? 'text-slate-600' : openPnl >= 0 ? 'text-emerald-400' : 'text-red-400')}>
-              {pos ? usd(openPnl, true) : '—'}
-            </div>
+        {/* Row 2 (mobile) / only row (desktop): trade controls */}
+        <div className="flex h-12 items-center gap-1.5 px-2 sm:h-14 sm:gap-2">
+          {/* Playback controls — desktop only (mobile has row 1) */}
+          <div className="hidden sm:flex items-center gap-1.5">
+            <BarBtn onClick={stepBack} disabled={!!pos || revealed <= 1} title="Step back (←)"><Icon d={I.stepB} /></BarBtn>
+            <button onClick={() => setPlaying((p) => !p)} disabled={atEnd}
+              className="grid h-9 w-11 place-items-center rounded-lg bg-white/10 text-white transition hover:bg-white/15 disabled:opacity-40" title="Play / pause">
+              <Icon d={playing ? I.pause : I.play} />
+            </button>
+            <BarBtn onClick={step} disabled={atEnd} title="Step forward (→)"><Icon d={I.stepF} /></BarBtn>
+            <Cycle value={`${speed}×`} onClick={() => setSpeed(SPEEDS[(SPEEDS.indexOf(speed) + 1) % SPEEDS.length])} title="Replay speed" />
+            <Cycle value={`1:${rr}`} accent onClick={() => setRr(RR_OPTIONS[(RR_OPTIONS.indexOf(rr) + 1) % RR_OPTIONS.length])} title="Default risk:reward" />
+            <span className="hidden items-center gap-1.5 whitespace-nowrap text-xs text-slate-500 xl:flex">
+              hold <kbd className="rounded border border-white/15 px-1.5 py-0.5 font-sans text-[11px] text-slate-300">Space</kbd> to play
+            </span>
           </div>
-          <div className="h-8 w-px bg-white/[0.08]" />
-          <div className="text-right">
-            <div className="text-[9px] font-semibold tracking-widest text-slate-500">BALANCE</div>
-            <div className="flex items-baseline gap-2 leading-tight">
-              <span className={cn('font-mono text-xs', pnlSinceStart >= 0 ? 'text-emerald-400' : 'text-red-400')}>{usd(pnlSinceStart, true)}</span>
-              <span className="font-mono text-[17px] font-bold text-white">{usd(balance)}</span>
+
+          {/* Trade controls */}
+          <div className="flex flex-1 items-center justify-center gap-1.5 sm:mx-auto sm:flex-none sm:gap-2">
+            <div className="flex h-8 items-center rounded-lg border border-white/[0.08] sm:h-9">
+              <button onClick={() => setQty((q) => Math.max(qtyStep(price), roundTo(q - qtyStep(price), qtyStep(price))))} disabled={!!pos}
+                className="h-full px-2 text-slate-400 hover:text-white disabled:opacity-40 sm:px-2.5">−</button>
+              <input
+                value={pos ? pos.qty : qty}
+                disabled={!!pos}
+                onChange={(e) => { const v = Number(e.target.value); if (isFinite(v) && v > 0) setQty(v) }}
+                className="w-14 bg-transparent text-center font-mono text-sm font-semibold text-blue-400 outline-none sm:w-16"
+              />
+              <button onClick={() => setQty((q) => roundTo(q + qtyStep(price), qtyStep(price)))} disabled={!!pos}
+                className="h-full px-2 text-slate-400 hover:text-white disabled:opacity-40 sm:px-2.5">+</button>
             </div>
+
+            {!pos ? (
+              <>
+                <button onClick={() => open('long')} disabled={atEnd}
+                  className="flex h-8 items-center gap-1 rounded-lg bg-white/[0.06] px-3 text-sm font-semibold text-white transition hover:bg-emerald-500/20 disabled:opacity-40 sm:h-9 sm:gap-1.5 sm:px-4">
+                  <Icon d={I.up} className="text-emerald-400" /> Buy
+                </button>
+                <button onClick={() => open('short')} disabled={atEnd}
+                  className="flex h-8 items-center gap-1 rounded-lg bg-white/[0.06] px-3 text-sm font-semibold text-white transition hover:bg-red-500/20 disabled:opacity-40 sm:h-9 sm:gap-1.5 sm:px-4">
+                  <Icon d={I.down} className="text-red-400" /> Sell
+                </button>
+              </>
+            ) : (
+              <>
+                <span className={cn('hidden whitespace-nowrap font-mono text-sm font-semibold sm:inline', pos.side === 'long' ? 'text-emerald-400' : 'text-red-400')}>
+                  {pos.side === 'long' ? '▲ LONG' : '▼ SHORT'} {pos.qty} @ {fmtP(pos.entry)}
+                </span>
+                <span className={cn('font-mono text-xs font-semibold sm:hidden', pos.side === 'long' ? 'text-emerald-400' : 'text-red-400')}>
+                  {pos.side === 'long' ? '▲' : '▼'} {pos.qty}
+                </span>
+                <button onClick={() => closePosition(price, 'manual')}
+                  className="h-8 rounded-lg bg-white/10 px-3 text-sm font-semibold text-white transition hover:bg-white/20 sm:h-9 sm:px-4">
+                  Close
+                </button>
+              </>
+            )}
           </div>
-          <div className="flex items-center gap-1.5 text-xs text-slate-500">
-            <span className={cn('h-1.5 w-1.5 rounded-full', playing ? 'animate-pulse bg-emerald-400' : atEnd ? 'bg-amber-400' : 'bg-slate-500')} />
-            {playing ? 'Playing' : atEnd ? 'End' : 'Paused'}
+
+          {/* Right side controls */}
+          <div className="flex items-center gap-1 ml-auto sm:ml-0">
+            <button onClick={toggleMute} title={muted ? 'Unmute' : 'Mute'}
+              className={cn('grid h-8 w-8 place-items-center rounded-lg transition sm:h-9 sm:w-9',
+                muted ? 'text-slate-500 hover:bg-white/[0.05] hover:text-white' : 'text-slate-300 hover:bg-white/[0.05] hover:text-white')}>
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+                <path d="M11 5 6 9H3v6h3l5 4V5z" />
+                {muted ? <path d="m22 9-6 6M16 9l6 6" /> : <path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13" />}
+              </svg>
+            </button>
+            <button onClick={() => setShowAnalytics((s) => !s)}
+              className={cn('hidden h-9 items-center gap-1.5 rounded-lg px-3 text-sm font-medium transition sm:flex',
+                showAnalytics ? 'bg-white/10 text-white' : 'text-slate-400 hover:bg-white/[0.05] hover:text-white')}>
+              <Icon d={I.chart} /> Analytics
+            </button>
+          </div>
+
+          {/* Balance — desktop only (mobile has it in row 1) */}
+          <div className="ml-2 hidden items-end gap-5 whitespace-nowrap pr-1 sm:flex">
+            <div className="text-right">
+              <div className="text-[9px] font-semibold tracking-widest text-slate-500">OPEN P&amp;L</div>
+              <div className={cn('font-mono text-[15px] font-semibold leading-tight', !pos ? 'text-slate-600' : openPnl >= 0 ? 'text-emerald-400' : 'text-red-400')}>
+                {pos ? usd(openPnl, true) : '—'}
+              </div>
+            </div>
+            <div className="h-8 w-px bg-white/[0.08]" />
+            <div className="text-right">
+              <div className="text-[9px] font-semibold tracking-widest text-slate-500">BALANCE</div>
+              <div className="flex items-baseline gap-2 leading-tight">
+                <span className={cn('font-mono text-xs', pnlSinceStart >= 0 ? 'text-emerald-400' : 'text-red-400')}>{usd(pnlSinceStart, true)}</span>
+                <span className="font-mono text-[17px] font-bold text-white">{usd(balance)}</span>
+              </div>
+            </div>
+            <div className="flex items-center gap-1.5 text-xs text-slate-500">
+              <span className={cn('h-1.5 w-1.5 rounded-full', playing ? 'animate-pulse bg-emerald-400' : atEnd ? 'bg-amber-400' : 'bg-slate-500')} />
+              {playing ? 'Playing' : atEnd ? 'End' : 'Paused'}
+            </div>
           </div>
         </div>
       </div>

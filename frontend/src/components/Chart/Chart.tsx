@@ -20,7 +20,7 @@ import { cn, formatTimestamp, formatVolume as formatVolumeLabel } from '../../ut
 import { userTimeZone } from '../../utils/market'
 import { useUIStore } from '../../stores'
 import type { ChartType } from './chartTypes'
-import { TrendlineOverlay } from './TrendlineOverlay'
+import { TrendlineOverlay, type PreviewLine } from './TrendlineOverlay'
 import { hitTestTrendline } from './trendlineProjection'
 import { createTrendline } from './trendlines'
 import type { Trendline } from './trendlines'
@@ -80,15 +80,25 @@ export function Chart({
   const [plotSize, setPlotSize] = useState({ width: 0, height: 0 })
 
   // Drawing state lives in refs so the chart is not torn down and rebuilt every
-  // time a line is added — a rebuild would reset the user's pan and zoom.
+  // time a line is added or the drawing mode changes — a rebuild resets pan/zoom.
   const trendlinesRef = useRef<Trendline[]>(trendlines)
   const onTrendlinesChangeRef = useRef(onTrendlinesChange)
   trendlinesRef.current = trendlines
   onTrendlinesChangeRef.current = onTrendlinesChange
   const onDrawingModeChangeRef = useRef(onDrawingModeChange)
   onDrawingModeChangeRef.current = onDrawingModeChange
+  const drawingModeRef = useRef(drawingMode)
+  drawingModeRef.current = drawingMode
+  const pendingStartRef = useRef<{ time: number; price: number } | null>(null)
+  const [drawPreview, setDrawPreview] = useState<PreviewLine | null>(null)
   const plotSizeRef = useRef(plotSize)
   plotSizeRef.current = plotSize
+
+  // Reset pending start when drawing mode changes so stale first-clicks don't carry over
+  useEffect(() => {
+    pendingStartRef.current = null
+    setDrawPreview(null)
+  }, [drawingMode])
   const theme = useUIStore((s) => s.settings.theme)
   const isDark = theme === 'dark' || (theme === 'system' && window.matchMedia('(prefers-color-scheme: dark)').matches)
   const chartBg = isDark ? '#08090b' : '#f8fafc'
@@ -476,51 +486,14 @@ export function Chart({
       height: height ?? containerRef.current.clientHeight,
     })
 
-    // --- Drawing: click to place the first point, click again to finish ---
-    let activeDraw: { mode: DrawingMode } | null = drawingMode !== 'none' ? { mode: drawingMode } : null
-    let pendingStart: { time: number; price: number } | null = null
-
-    const finishDraw = (time: number, price: number) => {
-      if (!activeDraw || !pendingStart) return
-      const mode = activeDraw.mode
-      if (mode === 'erase' || mode === 'none') return
-      const line = createTrendline(
-        mode,
-        pendingStart.price,
-        price,
-        pendingStart.time,
-        time,
-      )
-      onTrendlinesChangeRef.current?.([...trendlinesRef.current, line])
-      pendingStart = null
-      activeDraw = null
-      onDrawingModeChangeRef.current?.('none')
-    }
-
-    const startDraw = (time: number, price: number) => {
-      if (!activeDraw || activeDraw.mode === 'erase') return
-      if (activeDraw.mode === 'horizontal' || activeDraw.mode === 'vertical') {
-        // One click is enough for a level line.
-        const line = createTrendline(
-          activeDraw.mode,
-          price,
-          price,
-          time,
-          time,
-        )
-        onTrendlinesChangeRef.current?.([...trendlinesRef.current, line])
-        onDrawingModeChangeRef.current?.('none')
-        return
-      }
-      pendingStart = { time, price }
-    }
-
+    // --- Drawing: click to place first point, click again to finish ---
+    // Uses refs so switching tools never rebuilds the chart.
     chart.subscribeClick((param: MouseEventParams) => {
-      if (!activeDraw) return
+      const dm = drawingModeRef.current
+      if (dm === 'none') return
       if (!param.point || !param.time) return
 
-      // Erase mode: drop the line nearest the click.
-      if (activeDraw.mode === 'erase') {
+      if (dm === 'erase') {
         if (!seriesRef.current) return
         const id = hitTestTrendline(
           trendlinesRef.current,
@@ -529,21 +502,47 @@ export function Chart({
           { x: param.point.x, y: param.point.y },
           plotSizeRef.current.width,
           plotSizeRef.current.height,
+          12,
         )
-        if (id) {
-          onTrendlinesChangeRef.current?.(trendlinesRef.current.filter((l) => l.id !== id))
-        }
+        if (id) onTrendlinesChangeRef.current?.(trendlinesRef.current.filter((l) => l.id !== id))
         return
       }
 
       const price = mainSeries?.coordinateToPrice(param.point.y)
       if (price == null || !isFinite(price)) return
       const time = Number(param.time) as UTCTimestamp
-      if (pendingStart) {
-        finishDraw(time, price)
-      } else {
-        startDraw(time, price)
+
+      if (dm === 'horizontal' || dm === 'vertical') {
+        onTrendlinesChangeRef.current?.([...trendlinesRef.current, createTrendline(dm, price, price, time, time)])
+        onDrawingModeChangeRef.current?.('none')
+        setDrawPreview(null)
+        return
       }
+
+      if (!pendingStartRef.current) {
+        pendingStartRef.current = { time, price }
+      } else {
+        const st = pendingStartRef.current
+        onTrendlinesChangeRef.current?.([...trendlinesRef.current, createTrendline(dm, st.price, price, st.time, time)])
+        pendingStartRef.current = null
+        setDrawPreview(null)
+        onDrawingModeChangeRef.current?.('none')
+      }
+    })
+
+    // Ghost / rubber-band preview while placing second point
+    chart.subscribeCrosshairMove((param: MouseEventParams) => {
+      const dm = drawingModeRef.current
+      if (dm === 'none' || dm === 'erase' || dm === 'horizontal' || dm === 'vertical') return
+      const st = pendingStartRef.current
+      if (!st || !param.point || !param.time || !mainSeries) return
+      const price = mainSeries.coordinateToPrice(param.point.y)
+      if (price == null) return
+      setDrawPreview({
+        mode: dm,
+        start: st,
+        end: { time: Number(param.time), price },
+      })
     })
 
     return () => {
@@ -560,8 +559,10 @@ export function Chart({
     // rebuild on every parent render, which is what caused the render loop.
     // Trendlines are read through refs (see above) so adding a line does not
     // reset the user's pan/zoom.
+    // drawingMode is intentionally excluded — it's read via drawingModeRef so changing
+    // the active tool does not rebuild the chart (which would reset pan/zoom).
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [data, symbol, predictions, enabledIndicators, volume, height, chartType, isDark, drawingMode])
+  }, [data, symbol, predictions, enabledIndicators, volume, height, chartType, isDark])
 
   return (
     <div className={cn('relative w-full h-full', className)}>
@@ -573,6 +574,7 @@ export function Chart({
         lines={trendlines}
         width={plotSize.width}
         height={plotSize.height}
+        preview={drawPreview}
       />
 
 

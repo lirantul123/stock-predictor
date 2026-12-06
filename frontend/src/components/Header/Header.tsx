@@ -2,7 +2,7 @@ import { TimeframeSelector } from './TimeframeSelector'
 import { cn } from '../../utils/helpers'
 import { useUIStore } from '../../stores'
 
-export function Header() {
+export function Header({ view = 'predictor' }: { view?: 'predictor' | 'practice' }) {
   const { sidebarOpen, setSidebarOpen, setSettingsOpen, predictionPanelOpen, togglePredictionPanel } = useUIStore()
 
   return (
@@ -44,25 +44,27 @@ export function Header() {
 
           {/* Actions + user */}
           <div className="flex min-w-0 items-center gap-1 sm:gap-2">
-            <TimeframeSelector />
+            {view === 'predictor' && <TimeframeSelector />}
 
             <div className="flex items-center gap-1">
-              <button
-                onClick={togglePredictionPanel}
-                className={cn(
-                  'flex items-center gap-1.5 px-2.5 py-2 rounded-lg text-xs font-medium transition-all',
-                  predictionPanelOpen
-                    ? 'bg-primary-500/20 text-primary-400 border border-primary-500/30'
-                    : 'text-slate-400 hover:text-slate-100 hover:bg-slate-800 border border-transparent'
-                )}
-                aria-pressed={predictionPanelOpen}
-                title={predictionPanelOpen ? 'Hide ML predictions' : 'Show ML predictions'}
-              >
-                <svg className="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9.663 17h4.673M12 3v1m6.364 1.636l-.707.707M21 12h-1M4 12H3m3.343-5.657l-.707-.707m2.828 9.9a5 5 0 117.072 0l-.548.547A3.374 3.374 0 0014 18.469V19a2 2 0 11-4 0v-.531c0-.895-.32-1.744-.848-2.426z" />
-                </svg>
-                <span className="hidden sm:inline">ML</span>
-              </button>
+              {view === 'predictor' && (
+                <button
+                  onClick={togglePredictionPanel}
+                  className={cn(
+                    'flex items-center gap-1.5 px-2.5 py-2 rounded-lg text-xs font-medium transition-all',
+                    predictionPanelOpen
+                      ? 'bg-primary-500/20 text-primary-400 border border-primary-500/30'
+                      : 'text-slate-400 hover:text-slate-100 hover:bg-slate-800 border border-transparent'
+                  )}
+                  aria-pressed={predictionPanelOpen}
+                  title={predictionPanelOpen ? 'Hide ML predictions' : 'Show ML predictions'}
+                >
+                  <svg className="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9.663 17h4.673M12 3v1m6.364 1.636l-.707.707M21 12h-1M4 12H3m3.343-5.657l-.707-.707m2.828 9.9a5 5 0 117.072 0l-.548.547A3.374 3.374 0 0014 18.469V19a2 2 0 11-4 0v-.531c0-.895-.32-1.744-.848-2.426z" />
+                  </svg>
+                  <span className="hidden sm:inline">ML</span>
+                </button>
+              )}
 
               <button
                 className="p-2.5 rounded-lg text-slate-400 hover:text-slate-100 hover:bg-slate-800 transition-all"

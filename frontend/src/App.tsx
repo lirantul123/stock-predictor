@@ -34,7 +34,7 @@ function App() {
       )}
     >
       <ToastContainer />
-      <Header />
+      <Header view={view} />
       {/* View switcher */}
       <div className="flex h-10 items-end gap-5 border-b border-white/[0.06] bg-slate-950/80 px-5">
         {(['predictor', 'practice'] as View[]).map((v) => (
