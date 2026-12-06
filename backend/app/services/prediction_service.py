@@ -1,5 +1,11 @@
-import torch
-import torch.nn as nn
+try:
+    import torch
+    import torch.nn as nn
+    TORCH_AVAILABLE = True
+except ImportError:
+    torch = None  # type: ignore
+    nn = None  # type: ignore
+    TORCH_AVAILABLE = False
 import time
 import numpy as np
 import pandas as pd
@@ -17,7 +23,9 @@ import structlog
 logger = structlog.get_logger()
 
 
-class LSTMModel(nn.Module):
+_BaseModule = nn.Module if TORCH_AVAILABLE else object
+
+class LSTMModel(_BaseModule):
     def __init__(
         self,
         input_size: int,
@@ -358,8 +366,11 @@ class PredictionService:
         price_history: List[Dict],
         horizon: int = 5,
     ) -> Dict[str, Any]:
+        if not TORCH_AVAILABLE:
+            raise ValueError("ML predictions unavailable: PyTorch not installed in this deployment")
+
         model, scaler, metadata = self.model_store.load_model(symbol, 20)
-        
+
         if model is None or scaler is None:
             raise ValueError(f"No trained model for {symbol}")
         

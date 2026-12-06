@@ -29,8 +29,8 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     libpq-dev \
     && rm -rf /var/lib/apt/lists/*
 
-COPY requirements.txt .
-RUN pip install --no-cache-dir --timeout 120 --retries 5 --extra-index-url https://download.pytorch.org/whl/cpu --user -r requirements.txt
+COPY requirements-slim.txt .
+RUN pip install --no-cache-dir --timeout 120 --retries 5 --user -r requirements-slim.txt
 
 FROM python:3.11-slim AS production
 
