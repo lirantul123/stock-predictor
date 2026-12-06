@@ -14,6 +14,7 @@ import { api, marketApi } from '../../services/api'
 import type { SymbolSearchResult } from '../../types'
 import { DrawingRail } from '../Chart/DrawingRail'
 import { TrendlineOverlay } from '../Chart/TrendlineOverlay'
+import { VolumeProfile } from '../Chart/VolumeProfile'
 import type { DrawingMode } from '../Chart/TrendlineToolbar'
 import { createTrendline, type Trendline } from '../Chart/trendlines'
 import { hitTestTrendline } from '../Chart/trendlineProjection'
@@ -200,6 +201,9 @@ export function PracticeTrading() {
   const [livePrice, setLivePrice] = useState<number | null>(null)
   const [drawMode, setDrawMode] = useState<DrawingMode>('none')
   const [drawPreview, setDrawPreview] = useState<{ start: { time: number; price: number }; end: { time: number; price: number } } | null>(null)
+  const [selectedLineId, setSelectedLineId] = useState<string | null>(null)
+  const undoStack = useRef<Trendline[][]>([])
+  const selectedLineIdRef = useRef(selectedLineId); selectedLineIdRef.current = selectedLineId
   const drawStart = useRef<{ time: number; price: number } | null>(null)
   const linesKey = scenario ? `practice:${scenario.symbol}` : ''
   const lines = useDrawingStore((st) => (linesKey ? st.bySymbol[linesKey] : undefined)) ?? NO_LINES
@@ -209,6 +213,10 @@ export function PracticeTrading() {
   const onDrawingModeChangeRef = useRef((m: DrawingMode) => setDrawMode(m))
   onDrawingModeChangeRef.current = (m: DrawingMode) => setDrawMode(m)
   useEffect(() => { drawStart.current = null; setDrawPreview(null) }, [drawMode])
+
+  const saveUndo = useCallback((currentLines: Trendline[]) => {
+    undoStack.current = [...undoStack.current.slice(-19), currentLines]
+  }, [])
 
   useEffect(() => writeLS(LS_BALANCE, balance), [balance])
   useEffect(() => writeLS(LS_JOURNAL, journal), [journal])
@@ -529,7 +537,21 @@ export function PracticeTrading() {
       if (e.code === 'Space') { e.preventDefault(); if (!e.repeat) setPlaying(true) }
       else if (e.key === 'ArrowRight') { e.preventDefault(); step() }
       else if (e.key === 'ArrowLeft') { e.preventDefault(); stepBack() }
-      else if (e.key === 'Escape') { setArming(null); setDrawMode('none') }
+      else if (e.key === 'Escape') { setArming(null); setDrawMode('none'); setSelectedLineId(null) }
+      else if ((e.key === 'z' || e.key === 'Z') && (e.ctrlKey || e.metaKey)) {
+        e.preventDefault()
+        if (undoStack.current.length && linesKey) {
+          const prev = undoStack.current[undoStack.current.length - 1]
+          undoStack.current = undoStack.current.slice(0, -1)
+          setStoreLines(linesKey, prev)
+          setSelectedLineId(null)
+        }
+      } else if ((e.key === 'Delete' || e.key === 'Backspace') && selectedLineIdRef.current && linesKey) {
+        e.preventDefault()
+        saveUndo(linesRef.current)
+        setStoreLines(linesKey, linesRef.current.filter((l) => l.id !== selectedLineIdRef.current))
+        setSelectedLineId(null)
+      }
     }
     const up = (e: KeyboardEvent) => {
       if (isTyping(e)) return
@@ -548,18 +570,50 @@ export function PracticeTrading() {
     const h = (param: { point?: { x: number; y: number }; time?: unknown }) => {
       const a = armingRef.current, s = seriesRef.current
       const dm = drawModeRef.current
+      if (!a && dm === 'none' && param.point && s && linesKey) {
+        // click-to-select: hit test all lines
+        const el = containerRef.current
+        const w = el?.clientWidth ?? 0, ht = el?.clientHeight ?? 0
+        // standard lines via projection
+        let hitId = hitTestTrendline(linesRef.current, chart, s, param.point, w, ht, 12)
+        // special modes not handled by projection
+        if (!hitId) {
+          for (const line of linesRef.current) {
+            if (!line.visible) continue
+            if (line.mode === 'poc' || line.mode === 'horizontal') {
+              const y = s.priceToCoordinate(line.price1)
+              if (y != null && Math.abs(y - param.point.y) <= 10) { hitId = line.id; break }
+            } else if (line.mode === 'vertical') {
+              const x = chart.timeScale().timeToCoordinate(line.time1 as any)
+              if (x != null && Math.abs(x - param.point.x) <= 10) { hitId = line.id; break }
+            }
+            // fibonacci: check each fib level y
+            if (line.mode === 'fibonacci') {
+              const range = line.price1 - line.price2
+              for (const lv of [0, 0.236, 0.382, 0.5, 0.618, 0.786, 1.0]) {
+                const y = s.priceToCoordinate(line.price2 + range * lv)
+                if (y != null && Math.abs(y - param.point.y) <= 8) { hitId = line.id; break }
+              }
+              if (hitId) break
+            }
+          }
+        }
+        setSelectedLineId(hitId ?? null)
+        return
+      }
       if (!a && dm !== 'none' && param.point && s && linesKey) {
-        const save = (l: Trendline[]) => setStoreLines(linesKey, l)
+        const save = (l: Trendline[]) => { setStoreLines(linesKey, l); setSelectedLineId(null) }
         if (dm === 'erase') {
           const el = containerRef.current
           const id = hitTestTrendline(linesRef.current, chart, s, param.point, el?.clientWidth ?? 0, el?.clientHeight ?? 0, 12)
-          if (id) save(linesRef.current.filter((l) => l.id !== id))
+          if (id) { saveUndo(linesRef.current); save(linesRef.current.filter((l) => l.id !== id)) }
           return
         }
         const px = s.coordinateToPrice(param.point.y)
         const t = param.time != null ? Number(param.time) : Number(chart.timeScale().coordinateToTime(param.point.x))
         if (px == null || !isFinite(t)) return
         if (dm === 'horizontal' || dm === 'vertical' || dm === 'poc') {
+          saveUndo(linesRef.current)
           save([...linesRef.current, createTrendline(dm, px as number, px as number, t, t)])
           setDrawPreview(null)
           onDrawingModeChangeRef.current?.('none')
@@ -567,6 +621,7 @@ export function PracticeTrading() {
           drawStart.current = { time: t, price: px as number }
         } else {
           const st = drawStart.current
+          saveUndo(linesRef.current)
           save([...linesRef.current, createTrendline(dm, st.price, px as number, st.time, t)])
           drawStart.current = null
           setDrawPreview(null)
@@ -745,16 +800,26 @@ export function PracticeTrading() {
         <div className="relative min-w-0 flex-1">
           <div ref={containerRef} className={cn('absolute inset-0', (arming || drawMode !== 'none') && 'cursor-crosshair')} />
           {geo && (
-            <TrendlineOverlay
-              chart={chartRef.current}
-              series={seriesRef.current}
-              lines={lines}
-              width={geo.w}
-              height={geo.h}
-              preview={drawPreview && drawMode !== 'none' && drawMode !== 'erase' && drawMode !== 'horizontal' && drawMode !== 'vertical' && drawMode !== 'poc'
-                ? { mode: drawMode, start: drawPreview.start, end: drawPreview.end }
-                : null}
-            />
+            <>
+              <VolumeProfile
+                candles={history.slice(0, revealed)}
+                chart={chartRef.current}
+                series={seriesRef.current}
+                width={geo.w}
+                height={geo.h}
+              />
+              <TrendlineOverlay
+                chart={chartRef.current}
+                series={seriesRef.current}
+                lines={lines}
+                width={geo.w}
+                height={geo.h}
+                selectedId={selectedLineId}
+                preview={drawPreview && drawMode !== 'none' && drawMode !== 'erase' && drawMode !== 'horizontal' && drawMode !== 'vertical' && drawMode !== 'poc'
+                  ? { mode: drawMode, start: drawPreview.start, end: drawPreview.end }
+                  : null}
+              />
+            </>
           )}
 
           {/* legend */}

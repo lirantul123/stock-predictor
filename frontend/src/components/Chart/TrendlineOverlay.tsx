@@ -16,6 +16,7 @@ interface TrendlineOverlayProps {
   width: number
   height: number
   preview?: PreviewLine | null
+  selectedId?: string | null
 }
 
 function fmtPrice(p: number): string {
@@ -68,12 +69,36 @@ function PositionBox({ line, series, chart, plotWidth }: {
   line: Trendline; series: ChartSeries; chart: IChartApi; plotWidth: number; height?: number
 }) {
   const isLong = line.mode === 'long_box'
-  const entryPrice = line.price1
-  const slPrice = line.price2
   const rr = 2
-  const tpPrice = isLong
-    ? entryPrice + (entryPrice - slPrice) * rr
-    : entryPrice - (slPrice - entryPrice) * rr
+
+  // Auto-detect direction from click order:
+  // Long: entry=price1, SL should be below → if price2 < price1 it's SL, else treat price2 as TP
+  // Short: entry=price1, SL should be above → if price2 > price1 it's SL, else treat price2 as TP
+  const entryPrice = line.price1
+  const secondPrice = line.price2
+  let slPrice: number, tpPrice: number
+
+  if (isLong) {
+    if (secondPrice < entryPrice) {
+      // second click is SL (below entry) — normal long setup
+      slPrice = secondPrice
+      tpPrice = entryPrice + (entryPrice - slPrice) * rr
+    } else {
+      // second click is TP (above entry) — back-calculate SL
+      tpPrice = secondPrice
+      slPrice = entryPrice - (tpPrice - entryPrice) / rr
+    }
+  } else {
+    if (secondPrice > entryPrice) {
+      // second click is SL (above entry) — normal short setup
+      slPrice = secondPrice
+      tpPrice = entryPrice - (slPrice - entryPrice) * rr
+    } else {
+      // second click is TP (below entry) — back-calculate SL
+      tpPrice = secondPrice
+      slPrice = entryPrice + (entryPrice - tpPrice) / rr
+    }
+  }
 
   const entryY = series.priceToCoordinate(entryPrice)
   const slY = series.priceToCoordinate(slPrice)
@@ -118,7 +143,7 @@ function PositionBox({ line, series, chart, plotWidth }: {
   )
 }
 
-export function TrendlineOverlay({ chart, series, lines, width, height, preview }: TrendlineOverlayProps) {
+export function TrendlineOverlay({ chart, series, lines, width, height, preview, selectedId }: TrendlineOverlayProps) {
   const [, repaint] = useReducer((n: number) => n + 1, 0)
 
   useEffect(() => {
@@ -147,11 +172,13 @@ export function TrendlineOverlay({ chart, series, lines, width, height, preview 
     >
       {lines.map((line) => {
         if (!line.visible) return null
+        const sel = line.id === selectedId
 
         // Fibonacci retracement
         if (line.mode === 'fibonacci') {
           return (
-            <g key={line.id}>
+            <g key={line.id} opacity={sel ? 1 : 0.9}>
+              {sel && <rect x={0} y={0} width={plotWidth} height={height} fill="#fff" opacity={0.03} />}
               <FibonacciLines line={line} series={series} chart={chart} plotWidth={plotWidth} height={height} />
             </g>
           )
@@ -160,7 +187,8 @@ export function TrendlineOverlay({ chart, series, lines, width, height, preview 
         // Long / short position box
         if (line.mode === 'long_box' || line.mode === 'short_box') {
           return (
-            <g key={line.id}>
+            <g key={line.id} opacity={sel ? 1 : 0.9}>
+              {sel && <rect x={0} y={0} width={plotWidth} height={height} fill="#fff" opacity={0.03} />}
               <PositionBox line={line} series={series} chart={chart} plotWidth={plotWidth} height={height} />
             </g>
           )
@@ -173,6 +201,7 @@ export function TrendlineOverlay({ chart, series, lines, width, height, preview 
           const label = `POC · ${fmtPrice(line.price1)}`
           return (
             <g key={line.id}>
+              {sel && <line x1={0} y1={y} x2={plotWidth} y2={y} stroke="#f59e0b" strokeWidth={6} opacity={0.2} />}
               <line x1={0} y1={y} x2={plotWidth} y2={y} stroke="#f59e0b" strokeWidth={1.5} strokeDasharray="6 3" />
               <circle cx={8} cy={y} r={3} fill="#f59e0b" />
               <rect x={14} y={y - 8} width={label.length * 6.5 + 6} height={14} rx={2} fill="#f59e0b" opacity={0.9} />
@@ -193,6 +222,7 @@ export function TrendlineOverlay({ chart, series, lines, width, height, preview 
 
         return (
           <g key={line.id}>
+            {sel && <line x1={a.x} y1={a.y} x2={b.x} y2={b.y} stroke={line.color} strokeWidth={line.lineWidth + 5} opacity={0.2} strokeLinecap="round" />}
             <line
               x1={a.x} y1={a.y} x2={b.x} y2={b.y}
               stroke={line.color}
